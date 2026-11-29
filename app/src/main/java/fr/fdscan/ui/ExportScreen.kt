@@ -123,7 +123,7 @@ fun ExportScreen(vm: ScanViewModel, onBack: () -> Unit, onSettings: () -> Unit, 
 
     fun run(folder: Uri?) {
         s.lastPrint = print; s.lastSave = save; s.lastEmail = email
-        if (emailTo != s.emailTo && emailTo.isNotBlank()) s.emailTo = emailTo
+        if (email) s.rememberRecipient(emailTo)
         scope.launch {
             val r = runCatching {
                 vm.export(ExportOptions(name, print, save, folder, email, share, word, excel, images))
@@ -212,6 +212,7 @@ fun ExportScreen(vm: ScanViewModel, onBack: () -> Unit, onSettings: () -> Unit, 
                     modifier = Modifier.fillMaxWidth().padding(start = 56.dp),
                     supportingText = { Text("Séparez plusieurs adresses par une virgule") },
                 )
+                RecipientSuggestions(s.emailHistory, emailTo, Modifier.padding(start = 56.dp)) { emailTo = it }
             }
             Option(Icons.Default.Share, "Partager", "WhatsApp, Drive, Teams, Bluetooth…", share) { share = it }
             HorizontalDivider(Modifier.padding(vertical = 8.dp))

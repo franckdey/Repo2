@@ -20,7 +20,9 @@ data class RecentDoc(
     val printed: Boolean,
 ) {
     val thumbnail: File get() = File(dir, "thumb.jpg")
-    val pdf: File? get() = files.firstOrNull { it.extension == "pdf" }
+    val pdf: File? get() = files.firstOrNull { it.extension.equals("pdf", ignoreCase = true) }
+    val word: File? get() = files.firstOrNull { it.extension.equals("docx", ignoreCase = true) }
+    val excel: File? get() = files.firstOrNull { it.extension.equals("xlsx", ignoreCase = true) }
     val expiresAt: Long get() = createdAt + RecentRepository.RETENTION_MS
 }
 

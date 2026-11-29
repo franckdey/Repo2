@@ -30,6 +30,7 @@ import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.Print
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.TableChart
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -143,6 +144,17 @@ fun HomeScreen(vm: ScanViewModel, onScan: () -> Unit, onReview: () -> Unit, onSe
 private fun RecentCard(vm: ScanViewModel, doc: RecentDoc, onToast: (String) -> Unit) {
     val ctx = LocalContext.current
     var menu by remember { mutableStateOf(false) }
+    var askRecipient by remember { mutableStateOf(false) }
+    if (askRecipient) {
+        val s = vm.settings
+        RecipientDialog(s.emailTo, s.emailHistory, onDismiss = { askRecipient = false }) { to ->
+            askRecipient = false
+            s.rememberRecipient(to)
+            ctx.startActivity(Actions.emailIntent(ctx, doc.files, to,
+                s.emailSubject.replace("{nom}", doc.name), s.emailBody.replace("{nom}", doc.name)))
+            vm.markRecent(doc, emailed = true)
+        }
+    }
     val picker = rememberFolderPicker(vm, remember = false) { uri ->
         vm.saveRecent(doc, uri) { err -> onToast(err?.let { "Erreur : $it" } ?: "Enregistré") }
     }
@@ -173,12 +185,7 @@ private fun RecentCard(vm: ScanViewModel, doc: RecentDoc, onToast: (String) -> U
                     color = Color.Gray)
             }
             Column(horizontalAlignment = Alignment.End) {
-                IconButton(onClick = {
-                    val s = vm.settings
-                    ctx.startActivity(Actions.emailIntent(ctx, doc.files, s.emailTo,
-                        s.emailSubject.replace("{nom}", doc.name), s.emailBody.replace("{nom}", doc.name)))
-                    vm.markRecent(doc, emailed = true)
-                }) { Icon(Icons.Default.Email, "Renvoyer par e-mail") }
+                IconButton(onClick = { askRecipient = true }) { Icon(Icons.Default.Email, "Renvoyer par e-mail") }
                 IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, "Plus") }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     DropdownMenuItem(text = { Text("Imprimer") }, leadingIcon = { Icon(Icons.Default.Print, null) }, onClick = {
@@ -192,10 +199,23 @@ private fun RecentCard(vm: ScanViewModel, doc: RecentDoc, onToast: (String) -> U
                     DropdownMenuItem(text = { Text("Partager") }, leadingIcon = { Icon(Icons.Default.Share, null) }, onClick = {
                         menu = false; ctx.startActivity(Actions.shareIntent(ctx, doc.files, doc.name))
                     })
-                    DropdownMenuItem(text = { Text("Ouvrir le PDF") }, leadingIcon = { Icon(Icons.Default.OpenInNew, null) }, onClick = {
+                    val ouvrir: (java.io.File, String) -> Unit = { f, type ->
                         menu = false
-                        doc.pdf?.let { runCatching { ctx.startActivity(Actions.openIntent(ctx, it)) }.onFailure { onToast("Aucune appli pour ouvrir un PDF") } }
-                    })
+                        runCatching { ctx.startActivity(Actions.openIntent(ctx, f)) }
+                            .onFailure { onToast("Aucune appli pour ouvrir un $type") }
+                    }
+                    doc.pdf?.let { f ->
+                        DropdownMenuItem(text = { Text("Ouvrir le PDF") }, leadingIcon = { Icon(Icons.Default.OpenInNew, null) },
+                            onClick = { ouvrir(f, "PDF") })
+                    }
+                    doc.word?.let { f ->
+                        DropdownMenuItem(text = { Text("Ouvrir dans Word") }, leadingIcon = { Icon(Icons.Default.Description, null) },
+                            onClick = { ouvrir(f, "document Word") })
+                    }
+                    doc.excel?.let { f ->
+                        DropdownMenuItem(text = { Text("Ouvrir dans Excel") }, leadingIcon = { Icon(Icons.Default.TableChart, null) },
+                            onClick = { ouvrir(f, "tableau Excel") })
+                    }
                     DropdownMenuItem(text = { Text("Supprimer") }, leadingIcon = { Icon(Icons.Default.Delete, null) }, onClick = {
                         menu = false; vm.deleteRecent(doc)
                     })

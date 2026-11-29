@@ -34,6 +34,19 @@ class Settings(context: Context) {
         get() = p.getString("emailTo", "") ?: ""
         set(v) = p.edit().putString("emailTo", v).apply()
 
+    /** Destinataires déjà utilisés, du plus récent au plus ancien. */
+    var emailHistory: List<String>
+        get() = (p.getString("emailHistory", "") ?: "").split('\n').filter { it.isNotBlank() }
+        set(v) = p.edit().putString("emailHistory", v.joinToString("\n")).apply()
+
+    /** Mémorise un envoi : l'adresse devient celle proposée la prochaine fois et rejoint l'historique. */
+    fun rememberRecipient(to: String) {
+        val t = to.trim().trimEnd(',', ';').trim()
+        if (!t.contains('@')) return
+        emailTo = t
+        emailHistory = (listOf(t) + emailHistory.filterNot { it.equals(t, ignoreCase = true) }).take(MAX_HISTORY)
+    }
+
     var emailSubject: String
         get() = p.getString("emailSubject", "Document scanné : {nom}") ?: ""
         set(v) = p.edit().putString("emailSubject", v).apply()
@@ -89,6 +102,8 @@ class Settings(context: Context) {
     }
 
     companion object {
+        const val MAX_HISTORY = 6
+
         fun sanitizeFileName(s: String) = s.replace(Regex("[\\\\/:*?\"<>|\\n\\r\\t]"), "_").trim().take(120)
     }
 }
