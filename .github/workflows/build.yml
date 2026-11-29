@@ -18,8 +18,23 @@ jobs:
           distribution: temurin
           java-version: 17
       - uses: gradle/actions/setup-gradle@v4
+      - name: Clé de signature (secrets)
+        env:
+          KEYSTORE_BASE64: ${{ secrets.FDSCAN_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then echo "Secret FDSCAN_KEYSTORE_BASE64 manquant" >&2; exit 1; fi
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/fdscan.jks"
+          echo "FDSCAN_KEYSTORE=$RUNNER_TEMP/fdscan.jks" >> "$GITHUB_ENV"
       - name: Build release APK
-        run: ./gradlew --no-daemon assembleRelease
+        env:
+          FDSCAN_KS_PASS: ${{ secrets.FDSCAN_KS_PASS }}
+        run: |
+          if [ -z "$FDSCAN_KS_PASS" ]; then echo "Secret FDSCAN_KS_PASS manquant" >&2; exit 1; fi
+          ./gradlew --no-daemon assembleRelease
+          # Refuse de publier un APK qui ne serait pas signé avec la vraie clé.
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$BT/apksigner" verify --print-certs app/build/outputs/apk/release/app-release.apk | tee certs.txt
+          grep -q "CN=FD Scan" certs.txt
       - name: Rename APK
         run: |
           cp app/build/outputs/apk/release/app-release.apk FD-Scan-1.0.${{ github.run_number }}.apk

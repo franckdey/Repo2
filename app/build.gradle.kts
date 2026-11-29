@@ -8,6 +8,12 @@ plugins {
 
 val runNumber = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
 
+// Clé de signature des versions publiées : jamais dans le dépôt. build.yml la reconstitue
+// à partir des secrets GitHub FDSCAN_KEYSTORE_BASE64 et FDSCAN_KS_PASS.
+val releaseKeystore = System.getenv("FDSCAN_KEYSTORE")?.let { file(it) }?.takeIf { it.exists() }
+val releaseKsPass = System.getenv("FDSCAN_KS_PASS")
+val hasReleaseKey = releaseKeystore != null && !releaseKsPass.isNullOrEmpty()
+
 android {
     namespace = "fr.fdscan"
     compileSdk = 35
@@ -24,21 +30,22 @@ android {
     }
 
     signingConfigs {
-        create("fdscan") {
-            storeFile = rootProject.file("keystore/fdscan.keystore")
-            storePassword = "fdscan2026"
-            keyAlias = "fdscan"
-            keyPassword = "fdscan2026"
+        if (hasReleaseKey) {
+            create("fdscan") {
+                storeFile = releaseKeystore
+                storePassword = releaseKsPass
+                keyAlias = "fdscan"
+                keyPassword = releaseKsPass
+            }
         }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = false
-            signingConfig = signingConfigs.getByName("fdscan")
-        }
-        debug {
-            signingConfig = signingConfigs.getByName("fdscan")
+            // Sans la vraie clé (CI des branches, poste de dev), APK signé avec la clé de debug : il compile
+            // mais ne s'installe pas par-dessus la version publiée.
+            signingConfig = signingConfigs.getByName(if (hasReleaseKey) "fdscan" else "debug")
         }
     }
 
