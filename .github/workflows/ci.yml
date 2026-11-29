@@ -1,0 +1,60 @@
+name: CI
+
+# Contrôles à exiger dans la protection de la branche main :
+#   « Tests unitaires » et « Compilation et lint ».
+on:
+  pull_request:
+  push:
+    branches-ignore: [ main ]   # main est couverte par build.yml (publication)
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    name: Tests unitaires
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Tests (JVM + Robolectric)
+        run: ./gradlew --no-daemon testDebugUnitTest
+      - name: Rapport des tests
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rapport-tests
+          path: app/build/reports/tests/
+
+  build:
+    name: Compilation et lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Lint
+        run: ./gradlew --no-daemon lintDebug
+      - name: APK de publication
+        # Même commande que build.yml : si elle échoue ici, la publication échouerait après la fusion.
+        run: ./gradlew --no-daemon assembleRelease
+      - name: Rapport lint
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rapport-lint
+          path: app/build/reports/lint-results-debug.html
