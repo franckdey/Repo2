@@ -40,10 +40,7 @@ sont ceux à exiger dans la protection de la branche `main`.
 Le workflow GitHub Actions (`.github/workflows/build.yml`) compile l'APK à chaque push sur `main`
 et le publie dans les *Releases* du dépôt. En local : Android Studio, ou `./gradlew assembleRelease`.
 
-L'APK publié est signé avec la clé « CN=FD Scan » (alias `fdscan`), qui n'est **jamais** dans le dépôt :
-`build.yml` la reconstitue à partir des secrets `FDSCAN_KEYSTORE_BASE64` (fichier .jks en base64) et `FDSCAN_KS_PASS`.
-Il faut toujours signer avec cette même clé, sinon la mise à jour ne s'installe pas par-dessus. Ailleurs (CI des
-branches, poste de dev), l'APK de publication est signé avec la clé de debug.
+L'APK est signé avec la clé de `keystore/` pour que les mises à jour s'installent par-dessus la version précédente.
 
 **Mise à jour intégrée** (à partir de la 1.0.3) : la Release contient aussi `version.json`. Au lancement, l'appli lit
 `https://github.com/franckdey/Repo2/releases/latest/download/version.json` ; si la version est plus récente,
