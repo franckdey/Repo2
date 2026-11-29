@@ -85,4 +85,21 @@ class SettingsTest {
         assertEquals("espaces", Settings.sanitizeFileName("  espaces  "))
         assertEquals(120, Settings.sanitizeFileName("x".repeat(300)).length)
     }
+
+    @Test fun destinatairesMemorises() {
+        assertTrue(settings.emailHistory.isEmpty())
+        settings.rememberRecipient("  paul@exemple.fr ")
+        settings.rememberRecipient("marie@exemple.fr, ")
+        settings.rememberRecipient("PAUL@exemple.fr")
+        settings.rememberRecipient("pas une adresse")
+        val relu = Settings(context)
+        assertEquals("PAUL@exemple.fr", relu.emailTo)
+        assertEquals(listOf("PAUL@exemple.fr", "marie@exemple.fr"), relu.emailHistory)
+    }
+
+    @Test fun historiqueLimite() {
+        (1..10).forEach { settings.rememberRecipient("a$it@exemple.fr") }
+        assertEquals(Settings.MAX_HISTORY, settings.emailHistory.size)
+        assertEquals("a10@exemple.fr", settings.emailHistory.first())
+    }
 }

@@ -144,6 +144,17 @@ fun HomeScreen(vm: ScanViewModel, onScan: () -> Unit, onReview: () -> Unit, onSe
 private fun RecentCard(vm: ScanViewModel, doc: RecentDoc, onToast: (String) -> Unit) {
     val ctx = LocalContext.current
     var menu by remember { mutableStateOf(false) }
+    var askRecipient by remember { mutableStateOf(false) }
+    if (askRecipient) {
+        val s = vm.settings
+        RecipientDialog(s.emailTo, s.emailHistory, onDismiss = { askRecipient = false }) { to ->
+            askRecipient = false
+            s.rememberRecipient(to)
+            ctx.startActivity(Actions.emailIntent(ctx, doc.files, to,
+                s.emailSubject.replace("{nom}", doc.name), s.emailBody.replace("{nom}", doc.name)))
+            vm.markRecent(doc, emailed = true)
+        }
+    }
     val picker = rememberFolderPicker(vm, remember = false) { uri ->
         vm.saveRecent(doc, uri) { err -> onToast(err?.let { "Erreur : $it" } ?: "Enregistré") }
     }
@@ -174,12 +185,7 @@ private fun RecentCard(vm: ScanViewModel, doc: RecentDoc, onToast: (String) -> U
                     color = Color.Gray)
             }
             Column(horizontalAlignment = Alignment.End) {
-                IconButton(onClick = {
-                    val s = vm.settings
-                    ctx.startActivity(Actions.emailIntent(ctx, doc.files, s.emailTo,
-                        s.emailSubject.replace("{nom}", doc.name), s.emailBody.replace("{nom}", doc.name)))
-                    vm.markRecent(doc, emailed = true)
-                }) { Icon(Icons.Default.Email, "Renvoyer par e-mail") }
+                IconButton(onClick = { askRecipient = true }) { Icon(Icons.Default.Email, "Renvoyer par e-mail") }
                 IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, "Plus") }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     DropdownMenuItem(text = { Text("Imprimer") }, leadingIcon = { Icon(Icons.Default.Print, null) }, onClick = {
