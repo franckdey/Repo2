@@ -23,13 +23,14 @@ orientation détectée d'après le contenu, lampe à intensité réglable, et so
 - Envoi par e-mail avec destinataires, objet et message préremplis (modifiables dans les réglages).
 - Partage vers n'importe quelle appli, images JPEG, copie du texte reconnu.
 - Manuscrit détecté : proposition d'une version Word (.docx) pour du texte, Excel (.xlsx) pour un tableau.
-- Tout document créé reste 24 h dans « Récents » (enregistré ou non) pour être renvoyé, imprimé ou enregistré ; purge automatique ensuite.
+- Tout document créé reste 10 jours dans « Récents » (enregistré ou non) pour être renvoyé, imprimé ou enregistré ; purge automatique ensuite.
+- « Modifier » rouvre un document des Récents (photos d'origine gardées 10 jours) pour reprendre le cadrage, la rotation, le filtre ou l'ordre des pages ; le nouveau document remplace l'ancien.
 
 ## Tests
 
 `./gradlew testDebugUnitTest` lance les tests de `app/src/test/` (JVM + Robolectric, sans téléphone) :
 PDF (structure, table xref, formats, couche de texte), Word/Excel (XML valide, nombres, noms de feuilles),
-réglages et noms de fichier, documents récents et purge à 24 h, analyse texte/tableau, ordre des coins.
+réglages et noms de fichier, documents récents et purge à 10 jours, analyse texte/tableau, ordre des coins.
 
 Le workflow `.github/workflows/ci.yml` les lance sur chaque branche et chaque pull request, avec le lint
 et la compilation de l'APK de publication. Les contrôles **Tests unitaires** et **Compilation et lint**

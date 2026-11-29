@@ -44,7 +44,7 @@ class RecentRepositoryTest {
         assertTrue(r.emailed)
         assertFalse(r.printed)
         assertEquals("Facture.pdf", r.pdf?.name)
-        assertEquals(now + 24 * heure, r.expiresAt)
+        assertEquals(now + 10 * 24 * heure, r.expiresAt)
     }
 
     @Test fun fichiersAOuvrirParType() {
@@ -82,10 +82,10 @@ class RecentRepositoryTest {
         assertEquals(listOf("Récent", "Milieu", "Ancien"), repo.list().map { it.name })
     }
 
-    @Test fun purgeApres24Heures() {
+    @Test fun purgeApres10Jours() {
         val now = System.currentTimeMillis()
-        val garde = doc("Garde", now - 23 * heure)
-        val supprime = doc("Supprimé", now - 25 * heure)
+        val garde = doc("Garde", now - 9 * 24 * heure)
+        val supprime = doc("Supprimé", now - 11 * 24 * heure)
         assertEquals(1, repo.purge(now))
         assertTrue(garde.dir.exists())
         assertFalse(supprime.dir.exists())
@@ -93,7 +93,7 @@ class RecentRepositoryTest {
 
     @Test fun purgeDesRestesSansMeta() {
         val now = System.currentTimeMillis()
-        val vieux = File(File(context.filesDir, "recent"), (now - 48 * heure).toString()).apply { mkdirs() }
+        val vieux = File(File(context.filesDir, "recent"), (now - 11 * 24 * heure).toString()).apply { mkdirs() }
         val neuf = File(File(context.filesDir, "recent"), (now - heure).toString()).apply { mkdirs() }
         assertEquals(1, repo.purge(now))
         assertFalse(vieux.exists())
@@ -105,5 +105,19 @@ class RecentRepositoryTest {
         repo.delete(d)
         assertFalse(d.dir.exists())
         assertTrue(repo.list().isEmpty())
+    }
+
+    @Test fun modifiableSeulementAvecLesPhotosDorigine() {
+        val d = doc("A", System.currentTimeMillis(), "A.pdf")
+        assertFalse(repo.read(d.dir)!!.editable)
+        SourcePages.dir(d.dir).mkdirs()
+        File(SourcePages.dir(d.dir), "p1.jpg").writeText("x")
+        SourcePages.write(d.dir, listOf(SourcePage("p1.jpg", 100, 200, Quad.full(100, 200), 90, 0, PageFilter.BW)))
+        val r = repo.read(d.dir)!!
+        assertTrue(r.editable)
+        assertEquals(listOf("A.pdf"), r.files.map { it.name }) // les photos d'origine ne sont ni envoyées ni partagées
+        assertEquals(1, SourcePages.read(d.dir)!!.size)
+        repo.delete(r)
+        assertFalse(SourcePages.dir(d.dir).exists())
     }
 }

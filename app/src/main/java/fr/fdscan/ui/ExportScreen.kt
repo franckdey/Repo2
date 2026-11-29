@@ -77,7 +77,7 @@ fun ExportScreen(vm: ScanViewModel, onBack: () -> Unit, onSettings: () -> Unit, 
     val s = vm.settings
     LaunchedEffect(Unit) { vm.analyze() }
 
-    var name by remember { mutableStateOf(s.formatName(pages = vm.pages.size)) }
+    var name by remember { mutableStateOf(vm.editing?.name ?: s.formatName(pages = vm.pages.size)) }
     var print by remember { mutableStateOf(s.lastPrint) }
     var save by remember { mutableStateOf(s.lastSave) }
     var email by remember { mutableStateOf(s.lastEmail) }
@@ -131,7 +131,7 @@ fun ExportScreen(vm: ScanViewModel, onBack: () -> Unit, onSettings: () -> Unit, 
             r.error?.let { Toast.makeText(ctx, it, Toast.LENGTH_LONG).show() }
             summary = buildString {
                 append(if (r.doc.savedTo != null) "Enregistré dans « ${r.doc.savedTo} »" else "Non enregistré")
-                append(" · disponible 24 h dans Récents")
+                append(" · disponible 10 jours dans Récents")
             }
             val pdf = r.doc.pdf
             if (print && pdf != null) queue += {
@@ -204,7 +204,7 @@ fun ExportScreen(vm: ScanViewModel, onBack: () -> Unit, onSettings: () -> Unit, 
                     if (!askEach) TextButton(onClick = changeFolder) { Text("Changer") }
                 }
             }
-            Option(Icons.Default.Email, "Envoyer par e-mail", if (save) "Pièces jointes prêtes dans votre messagerie" else "Sans enregistrement : gardé 24 h pour le renvoyer", email) { email = it }
+            Option(Icons.Default.Email, "Envoyer par e-mail", if (save) "Pièces jointes prêtes dans votre messagerie" else "Sans enregistrement : gardé 10 jours pour le renvoyer", email) { email = it }
             if (email) {
                 OutlinedTextField(
                     emailTo, { emailTo = it }, label = { Text("Destinataire(s)") }, singleLine = true,

@@ -17,6 +17,8 @@ import fr.fdscan.data.Quad
 import fr.fdscan.data.RecentDoc
 import fr.fdscan.data.RecentRepository
 import fr.fdscan.data.ScanPage
+import fr.fdscan.data.SourcePage
+import fr.fdscan.data.SourcePages
 import fr.fdscan.data.Settings
 import fr.fdscan.export.DocxWriter
 import fr.fdscan.export.OfficePage
@@ -77,6 +79,9 @@ class ScanViewModel(app: Application) : AndroidViewModel(app) {
     var exporting by mutableStateOf(false)
         private set
     var recent by mutableStateOf<List<RecentDoc>>(emptyList())
+        private set
+    /** Document des Récents rouvert avec « Modifier » ; le prochain export le remplace. */
+    var editing by mutableStateOf<RecentDoc?>(null)
         private set
 
     private val sessionDir = File(app.filesDir, "session").apply { mkdirs() }
@@ -166,14 +171,59 @@ class ScanViewModel(app: Application) : AndroidViewModel(app) {
 
     private suspend fun rewarp(page: ScanPage): ScanPage = withContext(Dispatchers.Default) {
         mutex.withLock {
-            val bmp = ImageIo.decodeOriented(page.original, MAX_SIDE)
-            val warped = DocumentDetector.warp(bmp, page.quad)
-            bmp.recycle()
-            val upright = ImageIo.rotate(warped, page.rotation)
-            ImageIo.saveJpeg(upright, page.warped, 96)
-            upright.recycle()
+            renderWarped(page)
             page.copy(revision = page.revision + 1, ocr = null)
         }
+    }
+
+    /** Recadre, redresse et oriente la photo d'origine de [page] dans [ScanPage.warped]. */
+    private fun renderWarped(page: ScanPage) {
+        val bmp = ImageIo.decodeOriented(page.original, MAX_SIDE)
+        val warped = DocumentDetector.warp(bmp, page.quad)
+        bmp.recycle()
+        val upright = ImageIo.rotate(warped, page.rotation)
+        ImageIo.saveJpeg(upright, page.warped, 96)
+        upright.recycle()
+    }
+
+    /**
+     * Rouvre un document des Récents pour reprendre cadrage, rotation, filtre ou ordre des pages.
+     * Remplace le scan en cours. Renvoie false si le document n'a plus ses photos d'origine.
+     */
+    fun editRecent(doc: RecentDoc): Boolean {
+        val src = SourcePages.read(doc.dir)
+        if (src == null) return false
+        pages.clear()
+        analysis = null
+        previewCache.evictAll()
+        editing = doc
+        pending = src.size
+        viewModelScope.launch(Dispatchers.Default) {
+            try {
+                val loaded = mutex.withLock {
+                    sessionDir.listFiles()?.forEach { it.delete() }
+                    src.map { sp ->
+                        val id = UUID.randomUUID().toString()
+                        val original = File(sessionDir, "src_$id.jpg")
+                        File(SourcePages.dir(doc.dir), sp.file).copyTo(original, overwrite = true)
+                        val page = ScanPage(
+                            id = id, original = original, originalWidth = sp.width, originalHeight = sp.height,
+                            quad = sp.quad, autoRotation = sp.autoRotation, userRotation = sp.userRotation,
+                            filter = sp.filter, warped = File(sessionDir, "${id}_page.jpg"),
+                        )
+                        renderWarped(page)
+                        page
+                    }
+                }
+                withContext(Dispatchers.Main) { pages.addAll(loaded) }
+            } catch (t: Throwable) {
+                lastError = "Ouverture du document impossible : ${t.message}"
+                withContext(Dispatchers.Main) { editing = null }
+            } finally {
+                withContext(Dispatchers.Main) { pending = 0 }
+            }
+        }
+        return true
     }
 
     private fun replace(id: String, transform: suspend (ScanPage) -> ScanPage) {
@@ -208,6 +258,7 @@ class ScanViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun clearSession() {
+        editing = null
         pages.clear()
         analysis = null
         previewCache.evictAll()
@@ -272,7 +323,7 @@ class ScanViewModel(app: Application) : AndroidViewModel(app) {
             val q = settings.quality
             val files = mutableListOf<File>()
 
-            // 1. PDF (always: it is what gets printed, mailed and kept 24 h).
+            // 1. PDF (always: it is what gets printed, mailed and kept 10 days).
             val pdf = File(dir, "$base.pdf")
             val imageFiles = mutableListOf<File>()
             PdfWriter(settings.pageSize, settings.searchablePdf).write(pdf, base, snapshot.size) { i ->
@@ -322,8 +373,24 @@ class ScanViewModel(app: Application) : AndroidViewModel(app) {
                 savedTo = runCatching { fr.fdscan.export.Actions.saveToFolder(ctx, o.folder, files) }
                     .getOrElse { error = "Enregistrement impossible : ${it.message}"; null }
             }
+            // 4. Photos d'origine et réglages des pages, pour pouvoir reprendre le cadrage plus tard.
+            runCatching {
+                val sources = snapshot.mapIndexed { i, p ->
+                    val name = "p${i + 1}.jpg"
+                    val bmp = ImageIo.decodeOriented(p.original, MAX_SIDE)
+                    ImageIo.saveJpeg(bmp, File(SourcePages.dir(dir), name), 90)
+                    val sp = SourcePage(name, bmp.width, bmp.height, p.quad, p.autoRotation, p.userRotation, p.filter)
+                    bmp.recycle()
+                    sp
+                }
+                SourcePages.write(dir, sources)
+            }.onFailure { SourcePages.dir(dir).deleteRecursively() }
+
             val doc = RecentDoc(dir, base, System.currentTimeMillis(), snapshot.size, files, savedTo, o.email, o.print)
             recentRepo.write(doc)
+            // Un document modifié remplace l'ancien dans les Récents.
+            val replaced = withContext(Dispatchers.Main) { editing }
+            if (replaced != null && replaced.dir != dir) recentRepo.delete(replaced)
             refreshRecent()
             ExportResult(doc, files.filter { it.extension != "jpg" || o.images }, error)
         } finally {

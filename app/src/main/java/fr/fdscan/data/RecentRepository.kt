@@ -6,8 +6,8 @@ import org.json.JSONObject
 import java.io.File
 
 /**
- * Every exported document is kept here for 24 h, saved to a folder or not,
- * so it can be re-sent, printed or saved later. Older ones are purged automatically.
+ * Every exported document is kept here for 10 days, saved to a folder or not,
+ * so it can be re-sent, printed, saved or re-edited later (see [SourcePages]). Older ones are purged automatically.
  */
 data class RecentDoc(
     val dir: File,
@@ -24,6 +24,8 @@ data class RecentDoc(
     val word: File? get() = files.firstOrNull { it.extension.equals("docx", ignoreCase = true) }
     val excel: File? get() = files.firstOrNull { it.extension.equals("xlsx", ignoreCase = true) }
     val expiresAt: Long get() = createdAt + RecentRepository.RETENTION_MS
+    /** Photos d'origine gardées : le document peut être rouvert pour reprendre le cadrage. */
+    val editable: Boolean get() = SourcePages.exists(dir)
 }
 
 class RecentRepository(context: Context) {
@@ -65,7 +67,7 @@ class RecentRepository(context: Context) {
 
     fun delete(doc: RecentDoc) { doc.dir.deleteRecursively() }
 
-    /** Deletes documents older than 24 h (and broken leftovers). Returns how many were removed. */
+    /** Deletes documents older than 10 days (and broken leftovers). Returns how many were removed. */
     fun purge(now: Long = System.currentTimeMillis()): Int {
         var n = 0
         root.listFiles().orEmpty().forEach { dir ->
@@ -77,6 +79,7 @@ class RecentRepository(context: Context) {
     }
 
     companion object {
-        const val RETENTION_MS = 24L * 60 * 60 * 1000
+        const val RETENTION_DAYS = 10
+        const val RETENTION_MS = RETENTION_DAYS * 24L * 60 * 60 * 1000
     }
 }

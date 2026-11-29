@@ -109,7 +109,7 @@ fun SettingsScreen(vm: ScanViewModel, onBack: () -> Unit) {
 
             Section("Conservation")
             Text(
-                "Chaque document créé est gardé 24 h dans l'appli (écran d'accueil, « Récents »), qu'il ait été enregistré ou non, " +
+                "Chaque document créé est gardé 10 jours dans l'appli (écran d'accueil, « Récents »), qu'il ait été enregistré ou non, " +
                     "pour pouvoir le renvoyer, l'imprimer ou l'enregistrer plus tard. Il est ensuite supprimé automatiquement.",
                 style = MaterialTheme.typography.bodyMedium,
             )
