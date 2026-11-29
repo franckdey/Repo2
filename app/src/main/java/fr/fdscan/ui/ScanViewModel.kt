@@ -24,6 +24,8 @@ import fr.fdscan.export.PdfPageInput
 import fr.fdscan.export.PdfWriter
 import fr.fdscan.export.XlsxWriter
 import fr.fdscan.imaging.DocumentDetector
+import fr.fdscan.update.MiseAJour
+import fr.fdscan.update.VersionPubliee
 import fr.fdscan.imaging.Filters
 import fr.fdscan.imaging.ImageIo
 import fr.fdscan.ocr.ContentAnalyzer
@@ -83,8 +85,33 @@ class ScanViewModel(app: Application) : AndroidViewModel(app) {
         override fun sizeOf(key: String, value: Bitmap) = value.byteCount
     }
 
+    /** Nouvelle version disponible sur GitHub (null : à jour, ou pas de réseau). */
+    var update by mutableStateOf<VersionPubliee?>(null)
+        private set
+    var updating by mutableStateOf(false)
+        private set
+
     init {
         refreshRecent()
+        viewModelScope.launch(Dispatchers.IO) { update = MiseAJour.verifier() }
+    }
+
+    /** Télécharge et installe la mise à jour ; [onError] reçoit un message à afficher. */
+    fun installUpdate(onError: (String) -> Unit) {
+        val v = update ?: return
+        if (updating) return
+        val ctx = getApplication<Application>()
+        if (!MiseAJour.installationAutorisee(ctx)) {
+            onError("Autorisez FD Scan à installer des applis, puis revenez et réessayez")
+            runCatching { MiseAJour.ouvrirAutorisation(ctx) }
+            return
+        }
+        updating = true
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching { MiseAJour.telechargerEtInstaller(ctx, v) }
+                .onFailure { withContext(Dispatchers.Main) { onError("Mise à jour impossible : vérifiez la connexion internet") } }
+            updating = false
+        }
     }
 
     fun refreshRecent() {

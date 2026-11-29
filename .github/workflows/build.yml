@@ -21,7 +21,12 @@ jobs:
       - name: Build release APK
         run: ./gradlew --no-daemon assembleRelease
       - name: Rename APK
-        run: cp app/build/outputs/apk/release/app-release.apk FD-Scan-1.0.${{ github.run_number }}.apk
+        run: |
+          cp app/build/outputs/apk/release/app-release.apk FD-Scan-1.0.${{ github.run_number }}.apk
+          # Lu par l'appli au lancement pour proposer la mise à jour (fr.fdscan.update.MiseAJour).
+          printf '{"versionCode": %s, "versionName": "1.0.%s", "apk": "FD-Scan-1.0.%s.apk"}\n' \
+            "${{ github.run_number }}" "${{ github.run_number }}" "${{ github.run_number }}" > version.json
+          cat version.json
       - uses: actions/upload-artifact@v4
         with:
           name: FD-Scan-apk
@@ -30,6 +35,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "v1.0.${{ github.run_number }}" FD-Scan-*.apk \
+          gh release create "v1.0.${{ github.run_number }}" FD-Scan-*.apk version.json \
             --title "FD Scan 1.0.${{ github.run_number }}" \
-            --notes "APK à installer sur le téléphone (autoriser les sources inconnues)." --latest
+            --notes "APK à installer sur le téléphone (autoriser les sources inconnues). À partir de la 1.0.3, les versions suivantes se proposent d'elles-mêmes dans l'appli." --latest

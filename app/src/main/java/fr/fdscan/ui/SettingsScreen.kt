@@ -116,6 +116,9 @@ fun SettingsScreen(vm: ScanViewModel, onBack: () -> Unit) {
             Spacer(Modifier.height(24.dp))
             Text("FD Scan ${BuildConfig.VERSION_NAME} · reconnaissance de texte sur l'appareil, sans envoi sur Internet",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.height(16.dp))
+            Text("FD Scan ${fr.fdscan.BuildConfig.VERSION_NAME} · les mises à jour se proposent d'elles-mêmes à l'ouverture",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
