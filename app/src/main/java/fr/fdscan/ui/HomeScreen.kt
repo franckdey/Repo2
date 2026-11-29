@@ -20,6 +20,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CameraAlt
+import androidx.compose.material.icons.filled.Crop
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Email
@@ -32,6 +33,7 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.filled.TableChart
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -46,6 +48,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -119,7 +122,9 @@ fun HomeScreen(vm: ScanViewModel, onScan: () -> Unit, onReview: () -> Unit, onSe
                         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Default.Description, null)
                             Spacer(Modifier.width(12.dp))
-                            Text("Scan en cours : ${vm.pages.size + vm.pending} page(s)", Modifier.weight(1f))
+                            val n = vm.pages.size + vm.pending
+                            Text(vm.editing?.let { "Modification de « ${it.name} » : $n page(s)" } ?: "Scan en cours : $n page(s)",
+                                Modifier.weight(1f))
                             FilledTonalButton(onClick = onReview) { Text("Reprendre") }
                         }
                     }
@@ -137,7 +142,7 @@ fun HomeScreen(vm: ScanViewModel, onScan: () -> Unit, onReview: () -> Unit, onSe
             item {
                 Text("Récents", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp))
                 Text(
-                    "Chaque document reste disponible 24 h ici, même s'il n'a pas été enregistré, pour le renvoyer ou l'enregistrer plus tard.",
+                    "Chaque document reste disponible 10 jours ici, même s'il n'a pas été enregistré, pour le renvoyer, l'enregistrer ou reprendre son cadrage plus tard.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
@@ -150,16 +155,29 @@ fun HomeScreen(vm: ScanViewModel, onScan: () -> Unit, onReview: () -> Unit, onSe
                 }
             }
             items(vm.recent, key = { it.dir.name }) { doc ->
-                RecentCard(vm, doc, onToast = { Toast.makeText(ctx, it, Toast.LENGTH_LONG).show() })
+                RecentCard(vm, doc, onReview, onToast = { Toast.makeText(ctx, it, Toast.LENGTH_LONG).show() })
             }
         }
     }
 }
 
 @Composable
-private fun RecentCard(vm: ScanViewModel, doc: RecentDoc, onToast: (String) -> Unit) {
+private fun RecentCard(vm: ScanViewModel, doc: RecentDoc, onReview: () -> Unit, onToast: (String) -> Unit) {
     val ctx = LocalContext.current
     var menu by remember { mutableStateOf(false) }
+    var confirmEdit by remember { mutableStateOf(false) }
+    fun edit() {
+        if (vm.editRecent(doc)) onReview() else onToast("Ce document ne peut pas être modifié (photos d'origine absentes)")
+    }
+    if (confirmEdit) {
+        AlertDialog(
+            onDismissRequest = { confirmEdit = false },
+            title = { Text("Modifier « ${doc.name} » ?") },
+            text = { Text("Le scan en cours, pas encore transformé en document, sera abandonné.") },
+            confirmButton = { TextButton(onClick = { confirmEdit = false; edit() }) { Text("Modifier") } },
+            dismissButton = { TextButton(onClick = { confirmEdit = false }) { Text("Annuler") } },
+        )
+    }
     var askRecipient by remember { mutableStateOf(false) }
     if (askRecipient) {
         val s = vm.settings
@@ -204,6 +222,16 @@ private fun RecentCard(vm: ScanViewModel, doc: RecentDoc, onToast: (String) -> U
                 IconButton(onClick = { askRecipient = true }) { Icon(Icons.Default.Email, "Renvoyer par e-mail") }
                 IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, "Plus") }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                    if (doc.editable) {
+                        DropdownMenuItem(text = { Text("Modifier (cadrage, pages…)") }, leadingIcon = { Icon(Icons.Default.Crop, null) }, onClick = {
+                            menu = false
+                            when {
+                                vm.editing?.dir == doc.dir -> onReview()
+                                vm.pages.isNotEmpty() || vm.pending > 0 -> confirmEdit = true
+                                else -> edit()
+                            }
+                        })
+                    }
                     DropdownMenuItem(text = { Text("Imprimer") }, leadingIcon = { Icon(Icons.Default.Print, null) }, onClick = {
                         menu = false
                         val pdf = doc.pdf; val act = ctx.findActivity()

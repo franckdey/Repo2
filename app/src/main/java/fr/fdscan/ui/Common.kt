@@ -95,6 +95,7 @@ fun formatRemaining(ms: Long): String {
     if (ms <= 0) return "expiré"
     val h = ms / 3_600_000
     val m = (ms / 60_000) % 60
+    if (h >= 48) return "encore ${h / 24} jours"
     return if (h > 0) "encore ${h} h ${m.toString().padStart(2, '0')}" else "encore $m min"
 }
 

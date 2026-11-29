@@ -10,12 +10,12 @@ import fr.fdscan.data.RecentRepository
 import java.io.File
 import java.util.concurrent.TimeUnit
 
-/** Hourly clean-up: removes documents kept for more than 24 h and stale temporary scans. */
+/** Hourly clean-up: removes documents kept for more than 10 days and stale temporary scans. */
 class PurgeWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         RecentRepository(applicationContext).purge()
-        val dayAgo = System.currentTimeMillis() - RecentRepository.RETENTION_MS
-        File(applicationContext.cacheDir, "share").listFiles()?.forEach { if (it.lastModified() < dayAgo) it.deleteRecursively() }
+        val limit = System.currentTimeMillis() - RecentRepository.RETENTION_MS
+        File(applicationContext.cacheDir, "share").listFiles()?.forEach { if (it.lastModified() < limit) it.deleteRecursively() }
         return Result.success()
     }
 
