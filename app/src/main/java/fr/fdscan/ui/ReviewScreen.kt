@@ -27,8 +27,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.AddAPhoto
-import androidx.compose.material.icons.filled.ChevronLeft
-import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.KeyboardDoubleArrowLeft
+import androidx.compose.material.icons.filled.KeyboardDoubleArrowRight
 import androidx.compose.material.icons.filled.Crop
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.RotateRight
@@ -96,11 +96,13 @@ fun ReviewScreen(vm: ScanViewModel, onBack: () -> Unit, onAddPage: () -> Unit, o
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                         Tool(Icons.Default.Crop, "Recadrer") { onCrop(page.id) }
                         Tool(Icons.Default.RotateRight, "Pivoter") { vm.rotate(page.id) }
-                        Tool(Icons.Default.ChevronLeft, "Avant") {
-                            val i = pager.currentPage; vm.move(page.id, -1); if (i > 0) scope.launch { pager.scrollToPage(i - 1) }
+                        // Changent l'ordre des pages (pour feuilleter : glisser ou toucher une miniature).
+                        val i = pager.currentPage
+                        Tool(Icons.Default.KeyboardDoubleArrowLeft, "Déplacer ‹", "Déplacer la page vers le début", enabled = i > 0) {
+                            vm.move(page.id, -1); scope.launch { pager.scrollToPage(i - 1) }
                         }
-                        Tool(Icons.Default.ChevronRight, "Après") {
-                            val i = pager.currentPage; vm.move(page.id, 1); if (i < vm.pages.size - 1) scope.launch { pager.scrollToPage(i + 1) }
+                        Tool(Icons.Default.KeyboardDoubleArrowRight, "Déplacer ›", "Déplacer la page vers la fin", enabled = i < vm.pages.size - 1) {
+                            vm.move(page.id, 1); scope.launch { pager.scrollToPage(i + 1) }
                         }
                         Tool(Icons.Default.Delete, "Supprimer") { vm.delete(page.id) }
                     }
@@ -155,12 +157,20 @@ fun ReviewScreen(vm: ScanViewModel, onBack: () -> Unit, onAddPage: () -> Unit, o
 }
 
 @Composable
-private fun Tool(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, onClick: () -> Unit) {
+private fun Tool(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    description: String = label,
+    enabled: Boolean = true,
+    onClick: () -> Unit,
+) {
+    val color = MaterialTheme.colorScheme.onSurface.copy(alpha = if (enabled) 1f else 0.38f)
     Column(
-        Modifier.clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick).padding(horizontal = 10.dp, vertical = 6.dp),
+        Modifier.clip(RoundedCornerShape(12.dp)).clickable(enabled = enabled, onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Icon(icon, label)
-        Text(label, style = MaterialTheme.typography.labelSmall)
+        Icon(icon, description, tint = color)
+        Text(label, style = MaterialTheme.typography.labelSmall, color = color, maxLines = 1)
     }
 }
