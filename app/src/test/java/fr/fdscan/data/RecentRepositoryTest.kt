@@ -47,6 +47,16 @@ class RecentRepositoryTest {
         assertEquals(now + 24 * heure, r.expiresAt)
     }
 
+    @Test fun fichiersAOuvrirParType() {
+        val d = repo.read(doc("Relevé", System.currentTimeMillis(), "Relevé.pdf", "Relevé.docx", "Relevé.xlsx").dir)!!
+        assertEquals("Relevé.pdf", d.pdf?.name)
+        assertEquals("Relevé.docx", d.word?.name)
+        assertEquals("Relevé.xlsx", d.excel?.name)
+        val seul = repo.read(doc("Note", System.currentTimeMillis() - 1, "Note.pdf").dir)!!
+        assertNull(seul.word)
+        assertNull(seul.excel)
+    }
+
     @Test fun pasDeDossierEnregistre() {
         val d = doc("A", System.currentTimeMillis(), "A.pdf")
         assertNull(repo.read(d.dir)!!.savedTo)
