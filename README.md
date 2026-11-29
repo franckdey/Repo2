@@ -41,3 +41,7 @@ Le workflow GitHub Actions (`.github/workflows/build.yml`) compile l'APK à chaq
 et le publie dans les *Releases* du dépôt. En local : Android Studio, ou `./gradlew assembleRelease`.
 
 L'APK est signé avec la clé de `keystore/` pour que les mises à jour s'installent par-dessus la version précédente.
+
+**Mise à jour intégrée** (à partir de la 1.0.3) : la Release contient aussi `version.json`. Au lancement, l'appli lit
+`https://github.com/franckdey/Repo2/releases/latest/download/version.json` ; si la version est plus récente,
+l'accueil propose « Installer » (téléchargement de l'APK puis confirmation Android).

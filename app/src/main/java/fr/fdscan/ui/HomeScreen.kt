@@ -30,6 +30,7 @@ import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.Print
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.filled.TableChart
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Card
@@ -97,6 +98,21 @@ fun HomeScreen(vm: ScanViewModel, onScan: () -> Unit, onReview: () -> Unit, onSe
             contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, 96.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            vm.update?.let { v ->
+                item {
+                    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
+                        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Default.SystemUpdate, null)
+                            Spacer(Modifier.width(12.dp))
+                            Text("Nouvelle version ${v.versionName} disponible", Modifier.weight(1f))
+                            FilledTonalButton(
+                                onClick = { vm.installUpdate { Toast.makeText(ctx, it, Toast.LENGTH_LONG).show() } },
+                                enabled = !vm.updating,
+                            ) { Text(if (vm.updating) "Téléchargement…" else "Installer") }
+                        }
+                    }
+                }
+            }
             if (vm.pages.isNotEmpty() || vm.pending > 0) {
                 item {
                     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
