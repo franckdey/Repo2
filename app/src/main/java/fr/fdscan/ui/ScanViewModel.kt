@@ -127,17 +127,30 @@ class ScanViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---------- capture & processing ----------
 
-    fun addCapture(file: File) {
+    /** [detect] = false : page déjà recadrée (scanner Google), on garde l'image entière. */
+    fun addCapture(file: File, detect: Boolean = true) {
         pending++
         viewModelScope.launch(Dispatchers.Default) {
             try {
-                val page = mutex.withLock { process(file) }
+                val page = mutex.withLock { process(file, detect) }
                 withContext(Dispatchers.Main) { pages += page }
             } catch (t: Throwable) {
                 lastError = "Traitement de la page impossible : ${t.message}"
             } finally {
                 withContext(Dispatchers.Main) { pending-- }
             }
+        }
+    }
+
+    /** Pages rendues par le scanner Google, déjà recadrées : copiées dans la session, sans nouvelle détection. */
+    fun addScannedPages(uris: List<Uri>) {
+        val ctx = getApplication<Application>()
+        uris.forEach { uri ->
+            val f = File(sessionDir, "gms_${UUID.randomUUID()}.jpg")
+            runCatching {
+                ctx.contentResolver.openInputStream(uri)?.use { input -> f.outputStream().use { input.copyTo(it) } }
+                    ?: error("page illisible")
+            }.onSuccess { addCapture(f, detect = false) }.onFailure { lastError = "Page du scanner illisible : ${it.message}" }
         }
     }
 
@@ -151,10 +164,10 @@ class ScanViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    private suspend fun process(file: File): ScanPage {
+    private suspend fun process(file: File, detect: Boolean = true): ScanPage {
         val bmp = ImageIo.decodeOriented(file, MAX_SIDE)
         val w = bmp.width; val h = bmp.height
-        val quad = DocumentDetector.detect(bmp) ?: Quad.full(w, h)
+        val quad = (if (detect) DocumentDetector.detect(bmp) else null) ?: Quad.full(w, h)
         val warped = DocumentDetector.warp(bmp, quad)
         bmp.recycle()
         val (rotation, ocr) = OcrEngine.detectOrientation(warped)

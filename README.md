@@ -6,6 +6,9 @@ orientation détectée d'après le contenu, lampe à intensité réglable, et so
 ## Fonctions
 
 **Prise de vue**
+- « Nouveau scan » ouvre le scanner de documents de Google (ML Kit, services Google Play, sur l'appareil) :
+  détection de la feuille par apprentissage automatique, même blanc sur blanc ; pages renvoyées déjà recadrées.
+- « Appareil photo FD Scan » garde la prise de vue propre à l'appli (lampe réglable, détection ci-dessous).
 - Détection des bords de la feuille en direct (contour affiché sur l'aperçu), capture automatique quand l'image est stable (option).
 - Recadrage et correction de perspective automatiques quand la photo n'est pas prise bien en face ; ajustement manuel des 4 coins possible.
 - Orientation déterminée par la lecture du texte (0/90/180/270°), indépendamment de la façon dont le téléphone est tenu.

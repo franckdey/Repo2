@@ -27,6 +27,7 @@ import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.OpenInNew
+import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.Print
 import androidx.compose.material.icons.filled.Settings
@@ -79,6 +80,10 @@ fun HomeScreen(vm: ScanViewModel, onScan: () -> Unit, onReview: () -> Unit, onSe
     val importer = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(30)) { uris ->
         if (uris.isNotEmpty()) { vm.importImages(uris); onReview() }
     }
+    val googleScan = rememberGoogleScanner(
+        onPages = { vm.addScannedPages(it); onReview() },
+        onError = { Toast.makeText(ctx, it, Toast.LENGTH_LONG).show() },
+    )
     Scaffold(
         topBar = {
             TopAppBar(
@@ -88,7 +93,7 @@ fun HomeScreen(vm: ScanViewModel, onScan: () -> Unit, onReview: () -> Unit, onSe
         },
         floatingActionButton = {
             ExtendedFloatingActionButton(
-                onClick = onScan,
+                onClick = googleScan,
                 icon = { Icon(Icons.Default.CameraAlt, null) },
                 text = { Text("Nouveau scan") },
                 containerColor = MaterialTheme.colorScheme.primary,
@@ -128,6 +133,12 @@ fun HomeScreen(vm: ScanViewModel, onScan: () -> Unit, onReview: () -> Unit, onSe
                             FilledTonalButton(onClick = onReview) { Text("Reprendre") }
                         }
                     }
+                }
+            }
+            item {
+                OutlinedButton(onClick = onScan, modifier = Modifier.fillMaxWidth()) {
+                    Icon(Icons.Default.PhotoCamera, null); Spacer(Modifier.width(8.dp))
+                    Text("Appareil photo FD Scan (lampe réglable)")
                 }
             }
             item {
